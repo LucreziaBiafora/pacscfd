@@ -1,0 +1,8 @@
+// pacscfd.hpp - includo tutti gli header in uno solo
+#pragma once
+#include "algebra.hpp"
+#include "common.hpp"
+#include "factory.hpp"
+#include "linsolve.hpp"
+#include "mesh.hpp"
+#include "quadrature.hpp"

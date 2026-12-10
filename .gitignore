@@ -1,0 +1,8 @@
+cmake-build-*/
+build*/
+.idea/
+.DS_Store
+*.o
+*.so
+__pycache__/
+*.vtu
