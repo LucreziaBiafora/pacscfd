@@ -7,10 +7,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release)
 endif()
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)   # -fPIC: serve per il modulo Python (lezione 18)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)   # -fPIC: serve per il modulo Python
 
 option(PACSCFD_BUILD_TESTS  "Compila i test C++"      ON)
-option(PACSCFD_USE_OPENMP   "Usa OpenMP se disponibile" ON)
 
 # --- nucleo C++ (unica dipendenza: Eigen, gia' incluso) -------------------------------
 # header elencati tra i sorgenti: serve a CLion per associarli al target (altrimenti restano rossi)
@@ -23,18 +22,10 @@ target_include_directories(pacscfd_core PUBLIC
 target_include_directories(pacscfd_core SYSTEM PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 target_compile_options(pacscfd_core PRIVATE -Wall -Wextra)
-if(PACSCFD_USE_OPENMP)
-    find_package(OpenMP)
-    if(OpenMP_CXX_FOUND)
-        target_link_libraries(pacscfd_core PUBLIC OpenMP::OpenMP_CXX)
-    else()
-        message(STATUS "OpenMP non trovato: si compila in versione seriale")
-    endif()
-endif()
 
 if(PACSCFD_BUILD_TESTS)
     enable_testing()
-    foreach(t test_algebra test_fem test_gmsh)
+    foreach(t test_algebra test_fem test_gmsh test_element)
         add_executable(${t} tests/${t}.cpp)
         target_link_libraries(${t} PRIVATE pacscfd_core)
         target_compile_definitions(${t} PRIVATE PACSCFD_MESH_DIR="${CMAKE_CURRENT_SOURCE_DIR}/meshes")

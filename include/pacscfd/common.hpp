@@ -15,8 +15,8 @@ namespace pacscfd {
 // cosi' un solo `catch (const std::exception&)` le prende tutte, e pybind11 le
 // traduce automaticamente in eccezioni Python (RuntimeError / ValueError ...).
 // ---------------------------------------------------------------------------
-    struct Error : std::runtime_error {
-        using std::runtime_error::runtime_error;
+    struct Error : std::runtime_error { // eredito da runtime_error
+        using std::runtime_error::runtime_error; // Eredito i costruttori dalla classe madre
     };
     struct InvalidInput : Error {  // violazione di una precondizione dell'utente
         using Error::Error;
@@ -55,7 +55,7 @@ namespace pacscfd {
 
 // Invarianti interne: sono bug del codice, quindi assert (spenti con -DNDEBUG).
 #include <cassert>
-#define PACS_ASSERT(cond) assert(cond)
+#define PACS_ASSERT(cond) assert(cond) // stampa un messaggio con il file, la riga e la condizione violata. Infine termina il programma
 
 namespace pacscfd {
 

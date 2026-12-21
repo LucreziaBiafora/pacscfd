@@ -6,3 +6,4 @@
 #include "linsolve.hpp"
 #include "mesh.hpp"
 #include "quadrature.hpp"
+#include "element.hpp"
