@@ -15,7 +15,7 @@ option(PACSCFD_BUILD_TESTS  "Compila i test C++"      ON)
 # header elencati tra i sorgenti: serve a CLion per associarli al target (altrimenti restano rossi)
 file(GLOB_RECURSE PACSCFD_HEADERS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp)
 add_library(pacscfd_core STATIC ${PACSCFD_HEADERS}
-        src/linsolve.cpp src/quadrature.cpp src/mesh.cpp)
+        src/linsolve.cpp src/quadrature.cpp src/mesh.cpp src/fespace.cpp)
 target_include_directories(pacscfd_core PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
 # Eigen (solo header) e' incluso in third_party/: nessuna installazione da fare
