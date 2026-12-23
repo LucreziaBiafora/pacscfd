@@ -9,4 +9,5 @@
 #include "element.hpp"
 #include "fespace.hpp"
 #include "assembler.hpp"
+#include "bc.hpp"
 
