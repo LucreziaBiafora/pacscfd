@@ -8,3 +8,5 @@
 #include "quadrature.hpp"
 #include "element.hpp"
 #include "fespace.hpp"
+#include "assembler.hpp"
+
