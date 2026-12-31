@@ -1,13 +1,16 @@
-// test_convergence.cpp - test di convergenza sul quadrato unitario con una soluzione manufatta
+// test_convergence.cpp - test di convergenza sul quadrato unitario con soluzioni manufatte
 //
-// u = e^x cos(pi y),   -Delta u = f = (pi^2 - 1) e^x cos(pi y)
-// u non si annulla sul bordo, quindi il test verifica anche il lifting del dato di Dirichlet.
+// Due soluzioni esatte:
+//   u   = e^x cos(pi y), con -Delta u = f = (pi^2 - 1) e^x cos(pi y): f diverso da zero, quindi
+//         il test verifica anche il termine noto;
+//   phi = e^x cos(y), armonica (Delta phi = 0): come nel flusso potenziale, f = 0 e la soluzione
+//         dipende solo dalle condizioni al bordo.
+// Nessuna delle due si annulla sul bordo, quindi il test verifica anche il lifting del dato di Dirichlet.
 // Tag del quadrato: 1 sinistra (x = 0), 2 destra (x = 1), 3 sotto (y = 0), 4 sopra (y = 1).
 //
-// Caso "Dirichlet": u imposta su tutti e quattro i lati.
-// Caso "misto":     u imposta a sinistra; Neumann du/dn sugli altri tre lati.
-// Ciascun caso con eliminazione e con penalita'. Con P1 ci si aspetta
-// errore L2 ~ h^2 ed errore H1 ~ h.
+// Caso "Dirichlet": soluzione imposta su tutti e quattro i lati.
+// Caso "misto":     soluzione imposta a sinistra; Neumann du/dn sugli altri tre lati.
+// Con P1 ci si aspetta errore L2 ~ h^2 ed errore H1 ~ h.
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -19,43 +22,60 @@ using namespace pacscfd;
 
 static const double PI = std::acos(-1.0);
 
-static double uExact(double x, double y) { return std::exp(x) * std::cos(PI * y); }
-static double ux(double x, double y) { return std::exp(x) * std::cos(PI * y); }
-static double uy(double x, double y) { return -PI * std::exp(x) * std::sin(PI * y); }
-static double f(double x, double y) { return (PI * PI - 1) * std::exp(x) * std::cos(PI * y); }
+// soluzione esatta con le sue derivate prime e il termine noto f = -Delta u
+struct Exact {
+    double (*u)(double, double);
+    double (*ux)(double, double);
+    double (*uy)(double, double);
+    double (*f)(double, double);
+};
+
+// u = e^x cos(pi y)
+static double u1(double x, double y) { return std::exp(x) * std::cos(PI * y); }
+static double u1x(double x, double y) { return std::exp(x) * std::cos(PI * y); }
+static double u1y(double x, double y) { return -PI * std::exp(x) * std::sin(PI * y); }
+static double f1(double x, double y) { return (PI * PI - 1) * std::exp(x) * std::cos(PI * y); }
+static const Exact NONHARMONIC{u1, u1x, u1y, f1};
+
+// phi = e^x cos(y), armonica
+static double u2(double x, double y) { return std::exp(x) * std::cos(y); }
+static double u2x(double x, double y) { return std::exp(x) * std::cos(y); }
+static double u2y(double x, double y) { return -std::exp(x) * std::sin(y); }
+static double f2(double, double) { return 0.0; }
+static const Exact HARMONIC{u2, u2x, u2y, f2};
 
 struct Result {
     double h, eL2, eH1;
 };
 
 // risolve -Delta u = f sulla mesh n x n e restituisce h e gli errori
-static Result solve(int n, bool mixed, DirichletMethod method) {
+static Result solve(const Exact& ex, int n, bool mixed, DirichletMethod method) {
     const auto m = Mesh2D::unitSquare(n);
     const FESpace V(m, makeElement(1));
     const Assembler A(V);
     SparseMatrix K = A.stiffness();
-    Vec b = A.load(f);
+    Vec b = A.load(ex.f);
     DirichletBC bc(V);
     if (mixed) {
-        b += A.neumann(2, [](double x, double y) { return ux(x, y); });    // normale ( 1, 0)
-        b += A.neumann(4, [](double x, double y) { return uy(x, y); });    // normale ( 0, 1)
-        b += A.neumann(3, [](double x, double y) { return -uy(x, y); });   // normale ( 0,-1)
-        bc.add(1, uExact);
+        b += A.neumann(2, [&ex](double x, double y) { return ex.ux(x, y); });    // normale ( 1, 0)
+        b += A.neumann(4, [&ex](double x, double y) { return ex.uy(x, y); });    // normale ( 0, 1)
+        b += A.neumann(3, [&ex](double x, double y) { return -ex.uy(x, y); });   // normale ( 0,-1)
+        bc.add(1, ex.u);
     } else {
-        for (int tag : {1, 2, 3, 4}) bc.add(tag, uExact);
+        for (int tag : {1, 2, 3, 4}) bc.add(tag, ex.u);
     }
     bc.apply(K, b, method);
     Vec x;
     DirectLU(K).solve(b, x);
-    return {m->maxEdgeLength(), errorL2(V, x, uExact),
-            errorH1(V, x, [](double x, double y) { return Grad{ux(x, y), uy(x, y)}; })};
+    return {m->maxEdgeLength(), errorL2(V, x, ex.u),
+            errorH1(V, x, [&ex](double x, double y) { return Grad{ex.ux(x, y), ex.uy(x, y)}; })};
 }
 
 // tabella degli errori e controllo degli ordini sulle ultime due mesh
-static void study(const char* name, bool mixed, DirichletMethod method) {
+static void study(const char* name, const Exact& ex, bool mixed, DirichletMethod method) {
     const std::vector<int> ns{8, 16, 32, 64};
     std::vector<Result> r;
-    for (int n : ns) r.push_back(solve(n, mixed, method));
+    for (int n : ns) r.push_back(solve(ex, n, mixed, method));
     std::printf("\n  %s\n  %6s %12s %8s %12s %8s\n", name, "h", "errore L2", "ordine", "errore H1", "ordine");
     for (std::size_t k = 0; k < r.size(); ++k) {
         if (k == 0) {
@@ -74,10 +94,14 @@ static void study(const char* name, bool mixed, DirichletMethod method) {
     CHECK(pH1 > 0.9 && pH1 < 1.1);
 }
 
-void test_dirichlet_elimination() { study("Dirichlet su tutto il bordo, eliminazione", false, DirichletMethod::Elimination); }
-void test_dirichlet_penalty() { study("Dirichlet su tutto il bordo, penalita'", false, DirichletMethod::Penalty); }
-void test_mixed_elimination() { study("Dirichlet a sinistra, Neumann sugli altri lati, eliminazione", true, DirichletMethod::Elimination); }
-void test_mixed_penalty() { study("Dirichlet a sinistra, Neumann sugli altri lati, penalita'", true, DirichletMethod::Penalty); }
+void test_dirichlet_elimination() { study("e^x cos(pi y), Dirichlet su tutto il bordo, eliminazione", NONHARMONIC, false, DirichletMethod::Elimination); }
+void test_dirichlet_penalty() { study("e^x cos(pi y), Dirichlet su tutto il bordo, penalita'", NONHARMONIC, false, DirichletMethod::Penalty); }
+void test_mixed_elimination() { study("e^x cos(pi y), Dirichlet a sinistra e Neumann sugli altri lati, eliminazione", NONHARMONIC, true, DirichletMethod::Elimination); }
+void test_mixed_penalty() { study("e^x cos(pi y), Dirichlet a sinistra e Neumann sugli altri lati, penalita'", NONHARMONIC, true, DirichletMethod::Penalty); }
+void test_harmonic_dirichlet_elimination() { study("e^x cos(y) armonica, Dirichlet su tutto il bordo, eliminazione", HARMONIC, false, DirichletMethod::Elimination); }
+void test_harmonic_dirichlet_penalty() { study("e^x cos(y) armonica, Dirichlet su tutto il bordo, penalita'", HARMONIC, false, DirichletMethod::Penalty); }
+void test_harmonic_mixed_elimination() { study("e^x cos(y) armonica, Dirichlet a sinistra e Neumann sugli altri lati, eliminazione", HARMONIC, true, DirichletMethod::Elimination); }
+void test_harmonic_mixed_penalty() { study("e^x cos(y) armonica, Dirichlet a sinistra e Neumann sugli altri lati, penalita'", HARMONIC, true, DirichletMethod::Penalty); }
 
 // controllo delle funzioni di errore: per una funzione lineare interpolata l'errore e' zero
 void test_errors_exact() {
@@ -97,5 +121,9 @@ int main() {
     RUN(test_dirichlet_penalty);
     RUN(test_mixed_elimination);
     RUN(test_mixed_penalty);
+    RUN(test_harmonic_dirichlet_elimination);
+    RUN(test_harmonic_dirichlet_penalty);
+    RUN(test_harmonic_mixed_elimination);
+    RUN(test_harmonic_mixed_penalty);
     TEST_MAIN_END();
 }
