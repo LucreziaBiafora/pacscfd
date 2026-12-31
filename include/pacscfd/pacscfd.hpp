@@ -10,4 +10,5 @@
 #include "fespace.hpp"
 #include "assembler.hpp"
 #include "bc.hpp"
+#include "errors.hpp"
 
