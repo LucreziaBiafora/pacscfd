@@ -25,7 +25,7 @@ target_compile_options(pacscfd_core PRIVATE -Wall -Wextra)
 
 if(PACSCFD_BUILD_TESTS)
     enable_testing()
-    foreach(t test_algebra test_fem test_gmsh test_element)
+    foreach(t test_algebra test_fem test_gmsh test_element test_fespace test_assembler test_bc test_convergence)
         add_executable(${t} tests/${t}.cpp)
         target_link_libraries(${t} PRIVATE pacscfd_core)
         target_compile_definitions(${t} PRIVATE PACSCFD_MESH_DIR="${CMAKE_CURRENT_SOURCE_DIR}/meshes")
